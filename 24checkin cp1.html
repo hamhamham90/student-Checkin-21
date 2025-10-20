@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ระบบเช็คชื่อออนไลน์ - การตลาด</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: 'Kanit', sans-serif; }
+    .hidden-section { display: none; }
+    table, th, td { border: 1px solid gray; border-collapse: collapse; padding: 4px; }
+  </style>
+</head>
+<body class="bg-gradient-to-b from-purple-100 to-white min-h-screen text-gray-800">
+  <header class="p-4 text-center bg-purple-300 text-white rounded-b-xl shadow">
+    <h1 class="text-2xl font-bold">ระบบเช็คชื่อออนไลน์ - การตลาด</h1>
+    <p>วิทยาลัยพณิชยการบึงพระพิษณุโลก | ครูที่ปรึกษา: ครูแฮม</p>
+  </header>
+
+  <main class="p-4 max-w-5xl mx-auto">
+    <!-- เมนู -->
+    <div class="flex gap-2 mb-4 flex-wrap">
+      <button data-page="checkin" class="menu-btn bg-purple-500 text-white px-4 py-2 rounded">เช็คชื่อ</button>
+      <button data-page="daily" class="menu-btn bg-purple-300 text-white px-4 py-2 rounded">รายละเอียดรายวัน</button>
+      <button data-page="summary" class="menu-btn bg-purple-300 text-white px-4 py-2 rounded">สรุปการเข้าเรียน</button>
+      <button data-page="monthly" class="menu-btn bg-purple-300 text-white px-4 py-2 rounded">สรุปรายเดือน</button>
+      <button data-page="compare" class="menu-btn bg-purple-300 text-white px-4 py-2 rounded">เปรียบเทียบภาพรวม</button>
+    </div>
+
+    <!-- เช็คชื่อ -->
+    <section id="page-checkin">
+      <div class="mb-4">
+        <label>เลือกวันที่: <input type="date" id="attendanceDate" class="border rounded p-1"></label>
+      </div>
+      <div class="flex flex-wrap gap-2 mb-2">
+        <button id="markAllPresent" class="bg-green-400 text-white px-3 py-1 rounded">เช็คชื่อทั้งหมด (มา)</button>
+        <button id="markAllAbsent" class="bg-red-400 text-white px-3 py-1 rounded">ไม่มาโรงเรียนทั้งหมด</button>
+        <button id="markAllLeave" class="bg-yellow-400 text-black px-3 py-1 rounded">ลาทั้งหมด</button>
+        <button id="clearAll" class="bg-gray-400 text-white px-3 py-1 rounded">ยกเลิกทั้งหมด</button>
+      </div>
+      <div id="studentsList" class="space-y-2"></div>
+      <button id="saveData" class="mt-4 bg-purple-500 text-white px-6 py-2 rounded">บันทึกข้อมูล</button>
+      <div class="mt-4">
+        <label>บันทึกพฤติกรรม:<br>
+          <textarea id="behaviorNote" rows="3" class="w-full border rounded p-2"></textarea>
+        </label>
+      </div>
+    </section>
+
+    <!-- รายละเอียดรายวัน -->
+    <section id="page-daily" class="hidden-section">
+      <h2 class="text-lg font-bold mb-2">รายละเอียดการเข้าเรียนรายวัน</h2>
+      <input type="date" id="dailyDate" class="border rounded p-1 mb-2">
+      <button id="btnDailyShow" class="bg-purple-400 text-white px-4 py-1 rounded">ดูรายละเอียด</button>
+      <div id="dailyDetail" class="mt-2"></div>
+    </section>
+
+    <!-- สรุปการเข้าเรียน -->
+    <section id="page-summary" class="hidden-section">
+      <h2 class="text-lg font-bold mb-2">สรุปการเข้าเรียนทั้งหมด</h2>
+      <div id="summaryDetail"></div>
+    </section>
+
+    <!-- สรุปรายเดือน -->
+    <section id="page-monthly" class="hidden-section">
+      <h2 class="text-lg font-bold mb-2">สรุปการเข้าเรียนรายเดือน</h2>
+      <div id="monthlyDetail" class="mt-2"></div>
+    </section>
+
+    <!-- เปรียบเทียบภาพรวม -->
+    <section id="page-compare" class="hidden-section">
+      <h2 class="text-lg font-bold mb-2">เปรียบเทียบเปอร์เซ็นต์การเข้าเรียน</h2>
+      <div id="compareDetail" class="mt-2"></div>
+    </section>
+  </main>
+
+  <footer class="fixed bottom-2 left-2 text-xs text-gray-500">
+    Developer: ครูแฮม © 2025-2026 All Rights Reserved
+  </footer>
+
+  <!-- Firebase SDK -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-app.js";
+    import { getDatabase, ref, set, get, child } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-database.js";
+    const firebaseConfig = {
+      apiKey: "AIzaSyBgHcwmlsX3mkqmk88DM5jjPxKJxa6VYN8",
+      authDomain: "checkin-21.firebaseapp.com",
+      databaseURL: "https://checkin-21-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "checkin-21",
+      storageBucket: "checkin-21.firebasestorage.app",
+      messagingSenderId: "852546478925",
+      appId: "1:852546478925:web:a72a0b8c0c00ea43cc8d04",
+      measurementId: "G-J8L7PEQ0CT"
+    };
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    window.myFirebase = { db, ref, set, get, child };
+  </script>
+
+  <!-- JavaScript หลัก -->
+  <script>
+    const students = [
+      { id: '67202020001', name: 'นางสาวจุฑารัตน์ จันทร' },
+      { id: '67202020002', name: 'นายธันวา ง้วนดิน' },
+      { id: '67202020003', name: 'นางสาวนันทิตา จงมีสุข' },
+      { id: '67202020004', name: 'นางสาวบุณยวีร์ มีแสง' },
+      { id: '67202020006', name: 'นางสาวรติมา เกษมพันธ์' },
+      { id: '67202020007', name: 'นางสาวรุ่งนภา เที่ยงพร' },
+      { id: '67202020039', name: 'นางสาวธนภรณ์ พุ่มรส' },
+      { id: '67202020040', name: 'นายสุทิวัส ก้อนจันทร์' },
+      { id: '67202020041', name: 'นางสาววิชญาดา จันต๊ะกูล' },
+    ];
+
+    const pages = ['checkin', 'daily', 'summary', 'monthly', 'compare'];
+    document.querySelectorAll('.menu-btn').forEach(btn => {
+      btn.onclick = () => {
+        pages.forEach(p => document.getElementById(`page-${p}`).classList.add('hidden-section'));
+        document.getElementById(`page-${btn.dataset.page}`).classList.remove('hidden-section');
+      };
+    });
+
+    const studentsList = document.getElementById('studentsList');
+    const attendanceDate = document.getElementById('attendanceDate');
+    const saveDataBtn = document.getElementById('saveData');
+
+    students.forEach(stu => {
+      const row = document.createElement('div');
+      row.className = 'flex items-center gap-2 p-2 border rounded';
+
+      const imgUpload = document.createElement('div');
+      imgUpload.innerHTML = '📷 <input type="file" accept="image/*" class="hidden" />';
+      imgUpload.onclick = () => imgUpload.querySelector('input').click();
+      imgUpload.className = 'cursor-pointer text-xl';
+
+      const name = document.createElement('span');
+      name.textContent = stu.name;
+      name.className = 'flex-1';
+
+      const statusContainer = document.createElement('div');
+      statusContainer.className = 'flex gap-2';
+
+      const statuses = [
+        { label: 'มา', color: 'bg-green-500 text-white' },
+        { label: 'ขาด', color: 'bg-red-500 text-white' },
+        { label: 'ลา', color: 'bg-yellow-300 text-black' }
+      ];
+
+      statuses.forEach(cfg => {
+        const btn = document.createElement('button');
+        btn.textContent = cfg.label;
+        btn.className = `${cfg.color} px-3 py-1 rounded shadow`;
+        btn.onclick = () => setStatus(row, cfg.label);
+        statusContainer.appendChild(btn);
+      });
+
+      const timeLabel = document.createElement('div');
+      timeLabel.className = 'text-xs text-gray-500 time-label';
+      timeLabel.textContent = '';
+
+      row.append(imgUpload, name, statusContainer, timeLabel);
+      studentsList.appendChild(row);
+    });
+
+    function setStatus(row, status) {
+      row.classList.remove('bg-green-200', 'bg-red-200', 'bg-yellow-200');
+      if (status === 'มา') row.classList.add('bg-green-200');
+      if (status === 'ขาด') row.classList.add('bg-red-200');
+      if (status === 'ลา') row.classList.add('bg-yellow-200');
+      row.dataset.status = status;
+
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString('th-TH');
+      const dateStr = now.toISOString().slice(0,10);
+      row.querySelector('.time-label').textContent = `เวลา: ${timeStr} วันที่: ${dateStr}`;
+    }
+
+    document.getElementById('markAllPresent').onclick = () => {
+      [...studentsList.children].forEach(row => setStatus(row, 'มา'));
+    };
+    document.getElementById('markAllAbsent').onclick = () => {
+      [...studentsList.children].forEach(row => setStatus(row, 'ขาด'));
+    };
+    document.getElementById('markAllLeave').onclick = () => {
+      [...studentsList.children].forEach(row => setStatus(row, 'ลา'));
+    };
+    document.getElementById('clearAll').onclick = () => {
+      [...studentsList.children].forEach(row => {
+        row.classList.remove('bg-green-200', 'bg-red-200', 'bg-yellow-200');
+        row.dataset.status = '';
+        row.querySelector('.time-label').textContent = '';
+      });
+    };
+
+    // ตั้งค่า default วันที่วันนี้
+    const today = new Date().toISOString().slice(0, 10);
+    attendanceDate.value = today;
+    document.getElementById('dailyDate').value = today;
+
+    // ฟังก์ชันบันทึกข้อมูล
+    saveDataBtn.onclick = async () => {
+      const date = attendanceDate.value;
+      if (!date) { alert('กรุณาเลือกวันที่!'); return; }
+      const records = [...studentsList.children].map(row => ({
+        id: row.querySelector('span').textContent,
+        status: row.dataset.status || 'ไม่มีข้อมูล',
+        time: row.querySelector('.time-label').textContent || '',
+      }));
+      const note = document.getElementById('behaviorNote').value;
+      const { db, ref, set } = window.myFirebase;
+      await set(ref(db, 'attendance/' + date), { records, note });
+      alert('บันทึกข้อมูลเรียบร้อย');
+      await updateAllPages();
+    };
+
+    // ฟังก์ชันดูรายละเอียดรายวัน
+    document.getElementById('btnDailyShow').onclick = async () => {
+      const date = document.getElementById('dailyDate').value;
+      if (!date) { alert('เลือกวันที่ก่อน!'); return; }
+      const { db, ref, get, child } = window.myFirebase;
+      const snapshot = await get(child(ref(db), 'attendance/' + date));
+      if (!snapshot.exists()) { alert('ไม่มีข้อมูลวันนั้น'); return; }
+      const data = snapshot.val();
+      let html = data.records.map(r => `<div>${r.id}: ${r.status} (${r.time})</div>`).join('');
+      html += `<p>หมายเหตุ: ${data.note}</p>`;
+      document.getElementById('dailyDetail').innerHTML = html;
+    };
+
+    async function updateAllPages() {
+      const { db, ref, get, child } = window.myFirebase;
+      const snapshot = await get(child(ref(db), 'attendance'));
+      if (!snapshot.exists()) {
+        document.getElementById('summaryDetail').innerHTML = '<p>ยังไม่มีข้อมูล</p>';
+        document.getElementById('monthlyDetail').innerHTML = '<p>ยังไม่มีข้อมูล</p>';
+        document.getElementById('compareDetail').innerHTML = '<p>ยังไม่มีข้อมูล</p>';
+        return;
+      }
+      const data = snapshot.val();
+      let totalDays = Object.keys(data).length;
+      let present = 0, absent = 0, leave = 0;
+      let studentStats = {};
+      students.forEach(s => studentStats[s.id] = { name: s.name, present: 0, absent: 0, leave: 0 });
+
+      Object.values(data).forEach(day => {
+        day.records.forEach(r => {
+          let id = students.find(s => r.id.includes(s.name))?.id;
+          if (id) {
+            if (r.status === 'มา') { present++; studentStats[id].present++; }
+            else if (r.status === 'ขาด') { absent++; studentStats[id].absent++; }
+            else if (r.status === 'ลา') { leave++; studentStats[id].leave++; }
+          }
+        });
+      });
+
+      let score = (present + leave * 0.5);
+      let percent = (score / (totalDays * students.length)) * 100;
+      document.getElementById('summaryDetail').innerHTML = `<p>วันทั้งหมด: ${totalDays}</p>
+        <p>มา: ${present} | ขาด: ${absent} | ลา: ${leave}</p>
+        <p>คะแนน: ${score.toFixed(1)} / ${totalDays * students.length}</p>
+        <p>เปอร์เซ็นต์: ${percent.toFixed(2)}%</p>`;
+
+      let months = {};
+      Object.keys(data).forEach(dateStr => {
+        const month = dateStr.slice(0, 7);
+        if (!months[month]) months[month] = {};
+        data[dateStr].records.forEach(r => {
+          let id = students.find(s => r.id.includes(s.name))?.id;
+          if (id) {
+            if (!months[month][id]) months[month][id] = { present: 0, total: 0 };
+            if (r.status === 'มา') months[month][id].present++;
+            months[month][id].total++;
+          }
+        });
+      });
+
+      let monthNames = { '01':'มกราคม','02':'กุมภาพันธ์','03':'มีนาคม','04':'เมษายน','05':'พฤษภาคม','06':'มิถุนายน',
+                         '07':'กรกฎาคม','08':'สิงหาคม','09':'กันยายน','10':'ตุลาคม','11':'พฤศจิกายน','12':'ธันวาคม' };
+
+      let monthlyHTML = '<table class="w-full text-left"><tr><th>ชื่อ</th>';
+      Object.keys(months).forEach(m => monthlyHTML += `<th>${monthNames[m.slice(5,7)]}</th>`);
+      monthlyHTML += '</tr>';
+      students.forEach(s => {
+        monthlyHTML += `<tr><td>${s.name}</td>`;
+        Object.keys(months).forEach(m => {
+          const stat = months[m][s.id];
+          if (stat) monthlyHTML += `<td>${stat.present}/${stat.total}</td>`;
+          else monthlyHTML += `<td>-</td>`;
+        });
+        monthlyHTML += '</tr>';
+      });
+      monthlyHTML += '</table>';
+      document.getElementById('monthlyDetail').innerHTML = monthlyHTML;
+
+      let compareHTML = '<table class="w-full text-left"><tr><th>ชื่อ</th><th>มา</th><th>ขาด</th><th>ลา</th></tr>';
+      Object.values(studentStats).forEach(stat => {
+        compareHTML += `<tr><td>${stat.name}</td><td>${stat.present}</td><td>${stat.absent}</td><td>${stat.leave}</td></tr>`;
+      });
+      compareHTML += '</table>';
+      document.getElementById('compareDetail').innerHTML = compareHTML;
+    }
+  </script>
+</body>
+</html>
